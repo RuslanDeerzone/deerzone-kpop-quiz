@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>#deerzone K‑pop Quiz — Угадай клип по кадру</title>
+  <meta name="theme-color" content="#0b0b12" />
+  <!-- VK Bridge -->
+  <script src="https://unpkg.com/@vkontakte/vk-bridge/dist/browser.min.js"></script>
+  <!-- React (CDN) -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <style>
+    :root{
+      --bg:#0b0b12; /* космос */
+      --card:#121220;
+      --text:#e8e8ff;
+      --muted:#a8a7c7;
+      --accent:#ff3db8; /* неон розовый */
+      --accent2:#7a5cff; /* неон фиолет */
+      --good:#00d68f;
+      --bad:#ff5a5a;
+      --shadow: 0 10px 30px rgba(0,0,0,.45), 0 0 30px rgba(122,92,255,.15);
+    }
+    html,body{height:100%;}
+    body{
+      margin:0; background: radial-gradient(1200px 1200px at 110% -10%, rgba(122,92,255,.25), transparent 40%),
+      radial-gradient(1000px 800px at -10% 110%, rgba(255,61,184,.22), transparent 40%), var(--bg);
+      color:var(--text); font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, Apple Color Emoji, Segoe UI Emoji;
+      -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;
+    }
+    .wrap{max-width:720px; margin:0 auto; padding:20px 16px 48px;}
+    .card{background:linear-gradient(180deg, rgba(18,18,32,.85), rgba(18,18,32,.75)); border:1px solid rgba(255,255,255,.06); border-radius:20px; box-shadow:var(--shadow); overflow:hidden}
+    .head{padding:18px 18px 0; display:flex; align-items:center; gap:12px}
+    .logo{width:36px; height:36px; border-radius:10px; background:linear-gradient(135deg, var(--accent), var(--accent2)); display:grid; place-items:center; color:#fff; font-weight:800}
+    .brand{font-weight:800; letter-spacing:.3px}
+    .k-badge{margin-left:auto; font-size:12px; color:#fff; background:linear-gradient(135deg, var(--accent), var(--accent2)); padding:6px 10px; border-radius:999px; box-shadow:0 0 12px rgba(255,61,184,.35)}
+    .hero{padding:18px; display:grid; gap:12px}
+    .title{font-size:24px; line-height:1.15; font-weight:900}
+    .muted{color:var(--muted)}
+    .btn{appearance:none; cursor:pointer; border:none; font-weight:800; padding:14px 16px; border-radius:14px; color:#0a0411; background:linear-gradient(135deg, var(--accent), var(--accent2)); box-shadow:0 10px 24px rgba(255,61,184,.25), inset 0 -2px 0 rgba(0,0,0,.15);}
+    .btn.secondary{background:#23233a; color:var(--text); box-shadow:none; border:1px solid rgba(255,255,255,.06)}
+    .grid{display:grid; gap:12px}
+    .q-img{width:100%; aspect-ratio:16/9; object-fit:cover; background:#0d0d18}
+    .options{display:grid; gap:10px;}
+    .opt{padding:12px 14px; border-radius:12px; border:1px solid rgba(255,255,255,.08); background:#17182a; color:var(--text); font-weight:700; text-align:left; cursor:pointer}
+    .opt:hover{border-color:rgba(255,255,255,.18)}
+    .opt.correct{border-color:rgba(0,214,143,.6); box-shadow:0 0 0 2px rgba(0,214,143,.25) inset}
+    .opt.wrong{border-color:rgba(255,90,90,.6); box-shadow:0 0 0 2px rgba(255,90,90,.18) inset}
+    .progress{height:6px; background:#1d1d2e; border-radius:999px; overflow:hidden}
+    .progress>i{display:block; height:100%; background:linear-gradient(90deg, var(--accent), var(--accent2)); width:0%}
+    .footer{display:flex; gap:10px; padding:0 18px 18px}
+    .result-score{font-size:42px; font-weight:900}
+    .result-tag{font-weight:900; letter-spacing:.3px}
+    .watermark{position:fixed; bottom:10px; right:12px; opacity:.15; font-weight:900; pointer-events:none}
+    .badge-kr{font-size:10px; background:rgba(122,92,255,.12); border:1px solid rgba(122,92,255,.35); color:#cfc9ff; padding:4px 8px; border-radius:999px}
+    .small{font-size:12px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div id="app"></div>
+  </div>
+  <div class="watermark">한류 • K‑pop • #deerzone</div>
+
+<script>
+// Инициализация VK Mini App (вебвью)
+vkBridge.send('VKWebAppInit');
+
+// ===== НАСТРОЙКИ КВИЗА =====
+const META = {
+  title: 'Угадай клип по кадру',
+  subtitle: '15 вопросов • 4 варианта • K‑pop микс',
+  brand: '#deerzone',
+  ranges: [
+    {min:0, max:5, tag:'Новичок', color:'#ff5a5a', msg:'Ты только начинаешь свой путь в K‑pop. Это нормально — впереди много открытий!'},
+    {min:6, max:10, tag:'Внимательный фанат', color:'#ffc95a', msg:'Отлично! Ты знаешь многое, ещё чуть‑чуть — и ты детектив.'},
+    {min:11, max:15, tag:'K‑pop детектив', color:'#00d68f', msg:'Вау! Ты узнаёшь клипы по пикселям. Респект!'}
+  ]
+};
+
+// ===== ДАННЫЕ: 15 ВОПРОСОВ =====
+// Заполни image и варианты (A-D). correct — индекс правильного варианта 0..3
+const QUESTIONS = [
+  { image:'assets/01.jpg', A:'NMIXX - O.O', B:'BABYMONSTER - DRIP', C:'OH MY GIRL - Nonestop', D:'Kep1er - Tipi-tap', correct:1 },
+  { image:'assets/02.jpg', A:'STAYC - STEREOTYPE', B:'EVERGLOW - Bon Bon Chocolate', C:'LE SSERAFIM - ANTIFRAGILE', D:'IVE - LOVE DIVE', correct:0 },
+  { image:'assets/03.jpg', A:'SEVENTEEN - THUNDER', B:'ENHYPEN - Bad Desire', C:'AMPERS&ONE - kick Star', D:'CRAVITY - Love or Die', correct:2 },
+  { image:'assets/04.jpg', A:'ITZY - Imaginary Friends', B:'MEOVV - DROP TOP', C:'NewJeans - Ditto', D:'Red Velvet - Cosmic', correct:0 },
+  { image:'assets/05.jpg', A:'NewJeans - Super Shy', B:'ILLIT - Tick-Tack', C:'WOOAH - DANGER', D:'FIFTY FIFTY - Pookie', correct:3 },
+  { image:'assets/06.jpg', A:'TXT - Sugar Rush Ride', B:'Stray Kids - MIROH', C:'NCT WISH - WISH', D:'RIIZE - Boom Boom Bass', correct:3 },
+  { image:'assets/07.jpg', A:'Sunmi - Siren', B:'Kwon Eunbi - Underwater', C:'Jo Yuri - TAXI', D:'Seulgi - 28 Reasons', correct:1 },
+  { image:'assets/08.jpg', A:'SEVENTEEN - Very NICE', B:'SEVENTEEN - MANSAE', C:'SEVENTEEN - Dont Wanna Cry', D:'SEVENTEEN - Left & Right', correct:2 },
+  { image:'assets/09.jpg', A:'ATEEZ - Guerrilla', B:'TXT - Beautiful Strangers', C:'BTS - Mikrokosmos', D:'Jin - The Austronaut', correct:3 },
+  { image:'assets/10.jpg', A:'Dreamcatcher - VISION', B:'CLASS:y - SHUT DOWN', C:'aespa - Armageddon', D:'MONSTA X - Fantasia', correct:1 },
+  { image:'assets/11.jpg', A:'ATEEZ — HALAZIA', B:'EXO - Obsession', C:'ENHYPEN - Bite me', D:'NCT 127 - Vampire', correct:2 },
+  { image:'assets/12.jpg', A:'DAY6 - Shoot Me', B:'Xdinary Heroes - FIRE', C:'CHEN - Arcadia', D:'Kihyun - VOYAGER', correct:3 },
+  { image:'assets/13.jpg', A:'IZ*ONE - Secret Story of the Swan', B:'IZ*ONE - FIESTA', C:'LE SSERAFIM - Come Over', D:'AKB48 - No May Way', correct:0 },
+  { image:'assets/14.jpg', A:'TEMPEST - Vroom Vroom', B:'THE BOYZ - Stylish', C:'TFN - Flex', D:'TREASURE - BOY', correct:0 },
+  { image:'assets/15.jpg', A:'I.O.I - Very Very Very', B:'BABYMONSTER - WE GO UP', C:'ILLIT — Magnetic', D:'Jeon Somi - DUMB DUMB', correct:3 }
+];
+
+// ===== РЕАКТ ПРИЛОЖЕНИЕ =====
+const e = React.createElement;
+function useState(init){return React.useState(init)}
+
+function Progress({current,total}){
+  const pct = Math.round((current/total)*100);
+  return e('div',{className:'progress', role:'progressbar','aria-valuenow':pct,'aria-valuemin':0,'aria-valuemax':100},
+    e('i',{style:{width:pct+'%'}})
+  );
+}
+
+function Header(){
+  return e('div',{className:'head'},[
+    e('div',{className:'logo',title:'#deerzone'},'鹿'),
+    e('div',null,[
+      e('div',{className:'brand'},META.brand),
+      e('div',{className:'small muted'},'K‑pop Quiz Mini App')
+    ]),
+    e('div',{className:'k-badge'},'한류')
+  ]);
+}
+
+function ScreenStart({onStart}){
+  return e('div',{className:'card'},[
+    e(Header),
+    e('div',{className:'hero'},[
+      e('div',{className:'title'},META.title),
+      e('div',{className:'muted'},META.subtitle),
+      e('div',{className:'grid',style:{marginTop:8}},[
+        e('button',{className:'btn',onClick:onStart},'Начать'),
+        e('div',{className:'small muted'},'Совет: лучше смотреть на весь экран — кадры 16:9')
+      ])
+    ])
+  ]);
+}
+
+function ScreenQuestion({index,total,q,onAnswer,locked,chosen,showResult}){
+  return e('div',{className:'card'},[
+    e(Header),
+    e('div',{className:'hero'},[
+      e(Progress,{current:index,total}),
+      e('div',{className:'small muted'},`Вопрос ${index} / ${total}`),
+      e('img',{className:'q-img',src:q.image,alt:'Кадр из клипа',loading:'eager'}),
+      e('div',{className:'options'},[
+        ['A','B','C','D'].map((key, i)=>{
+          const classes = ['opt'];
+          if(showResult){
+            if(i===q.correct) classes.push('correct');
+            else if(chosen===i) classes.push('wrong');
+          }
+          return e('button',{
+            key,
+            className:classes.join(' '),
+            disabled:locked && !showResult,
+            onClick:()=>onAnswer(i)
+          }, q[key]);
+        })
+      ])
+    ]),
+    e('div',{className:'footer'},[
+      e('button',{className:'btn secondary',onClick:()=>onAnswer('skip')},'Пропустить'),
+      locked? e('button',{className:'btn',onClick:()=>onAnswer('next')},'Дальше') : null
+    ])
+  ]);
+}
+
+function getRange(score){
+  return META.ranges.find(r=>score>=r.min && score<=r.max) || META.ranges[META.ranges.length-1];
+}
+
+function ScreenResult({score,total,onRestart}){
+  const r = getRange(score);
+  return e('div',{className:'card'},[
+    e(Header),
+    e('div',{className:'hero'},[
+      e('div',{className:'muted'},'Результат'),
+      e('div',{className:'result-score'}, `${score}/${total}`),
+      e('div',{className:'result-tag',style:{color:r.color}}, r.tag),
+      e('p',null,r.msg),
+      e('div',{className:'grid',style:{marginTop:8}},[
+        e('button',{className:'btn',onClick:onRestart},'Пройти ещё раз'),
+        e('button',{className:'btn secondary',onClick:()=>{
+          const text = `Я прошёл(ла) K‑pop квиз «${META.title}» от ${META.brand} и набрал(а) ${score}/${total}!`; 
+          // Шеринг через VK Bridge
+          vkBridge.send('VKWebAppShare', {link: location.href}).catch(()=>{});
+          try{navigator.clipboard.writeText(text);}catch(e){}
+          alert('Ссылка скопирована. Поделись результатом в ленте!');
+        }},'Поделиться')
+      ]),
+      e('div',{className:'small muted'},'Подсказка: для ВК Мини‑Приложений укажи этот URL в настройках приложения и добавь домен в белый список.')
+    ])
+  ]);
+}
+
+function App(){
+  const total = QUESTIONS.length;
+  const [started,setStarted] = useState(false);
+  const [idx,setIdx] = useState(0); // 0..total-1
+  const [score,setScore] = useState(0);
+  const [locked,setLocked] = useState(false);
+  const [chosen,setChosen] = useState(null);
+  const [showResult,setShowResult] = useState(false);
+
+  function start(){
+    setStarted(true); setIdx(0); setScore(0); setLocked(false); setChosen(null); setShowResult(false);
+  }
+
+  function next(){
+    if(idx < total-1){
+      setIdx(idx+1); setLocked(false); setChosen(null); setShowResult(false);
+    } else {
+      setShowResult(true); // финальный экран покажем отдельным компонентом
+    }
+  }
+
+  function onAnswer(ans){
+    if(ans==='skip') { setLocked(true); setChosen(null); setShowResult(true); return; }
+    if(ans==='next'){ if(showResult) next(); return; }
+    if(showResult) return;
+    setChosen(ans);
+    const correct = QUESTIONS[idx].correct;
+    const isRight = ans===correct;
+    if(isRight) setScore(score+1);
+    setLocked(true); // блокируем выбор
+    setShowResult(true); // подсветим правильный вариант
+  }
+
+  if(!started) return e(ScreenStart,{onStart:start});
+  if(showResult && idx===total-1 && locked) return e(ScreenResult,{score,total,onRestart:()=>setStarted(false)});
+  return e(ScreenQuestion,{index:idx+1,total,q:QUESTIONS[idx],onAnswer,locked,chosen,showResult});
+}
+
+ReactDOM.createRoot(document.getElementById('app')).render(e(App));
+</script>
+</body>
+</html>
